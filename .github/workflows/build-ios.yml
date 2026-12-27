@@ -35,7 +35,7 @@ jobs:
           app=Payload/PosePaw.app
           plutil -lint "$app/Info.plist"
           plutil -extract NSBluetoothAlwaysUsageDescription raw "$app/Info.plist"
-          lipo -verify_arch arm64 "$app/PosePaw"
+          lipo "$app/PosePaw" -verify_arch arm64
           test -s "$app/Assets.car"
           zip -qry PosePaw-unsigned.ipa Payload
           unzip -tq PosePaw-unsigned.ipa
