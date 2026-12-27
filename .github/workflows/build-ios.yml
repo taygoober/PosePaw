@@ -23,6 +23,7 @@ jobs:
       - name: Test Wi-Fi camera and build native library
         run: |
           (cd Camera && go test -timeout 30s -v ./...)
+          (cd Camera && go test -timeout 45s github.com/knallli/alpha2go/ptpip -run 'TestSSH|TestSonyLiveView')
           bash Camera/build.sh iphoneos
       - name: Check shooting sequences
         run: |
