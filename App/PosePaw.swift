@@ -36,7 +36,7 @@ struct Dashboard: View {
 
     private var plan: Plan {
         Plan(mode: mode, delay: delay, lead: lead, frames: frames, spacing: spacing,
-             sets: sets, rest: rest, burstMS: length * 500, holdFocus: hold, afOn: afOn)
+             sets: sets, rest: rest, burstMS: length * 500, holdFocus: hold, afOn: afOn && !remote.wifi)
     }
 
     var body: some View {
@@ -62,7 +62,7 @@ struct Dashboard: View {
         .sheet(isPresented: $pairing) {
             CameraSheet(remote: remote, afOn: $afOn) {
                 pairing = false
-                shoot.start(Plan(focusTest: true, afOn: afOn), on: remote, preview: false, audio: audio)
+                shoot.start(Plan(focusTest: true, afOn: plan.afOn), on: remote, preview: false, audio: audio)
             }
         }
         .confirmationDialog("Set the camera to Continuous Shooting. This holds the shutter for \(seconds(length)) seconds. The camera controls the frame rate.",
@@ -118,9 +118,13 @@ struct Dashboard: View {
 
     private var hero: some View {
         VStack(spacing: 10) {
-            Dial(number: String(plan.firstWait), caption: "SEC TO FIRST SHOT", fraction: 1, color: .lilac)
-                .frame(width: 196, height: 196)
-                .accessibilityLabel("First shot after \(plan.firstWait) seconds")
+            if remote.wifi && remote.ready {
+                Viewfinder(feed: remote.feed)
+            } else {
+                Dial(number: String(plan.firstWait), caption: "SEC TO FIRST SHOT", fraction: 1, color: .lilac)
+                    .frame(width: 196, height: 196)
+                    .accessibilityLabel("First shot after \(plan.firstWait) seconds")
+            }
             Text(description).font(.headline.weight(.semibold)).fontDesign(.rounded)
             Text(mode == .burst ? "Camera drive  ·  Continuous Shooting" : "Camera drive  ·  Single Shooting")
                 .foregroundStyle(.secondary).font(.footnote)
@@ -167,7 +171,7 @@ struct Dashboard: View {
 
     private var options: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("\(afOn ? "AF-ON" : "Half-press") starts \(lead)s before the shutter. This time is included in the delay.")
+            Text("\(plan.afOn ? "AF-ON" : "Half-press") starts \(lead)s before the shutter. This time is included in the delay.")
                 .font(.footnote).foregroundStyle(.secondary)
             if mode.multiple {
                 Toggle("Hold focus between shots", isOn: $hold)

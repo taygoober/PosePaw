@@ -37,9 +37,51 @@ final class Remote: NSObject, ObservableObject, @preconcurrency CBCentralManager
     @Published private(set) var focus: Bool?
     @Published private(set) var shutterSignals = 0
     @Published private(set) var reporting = false
+    @Published private(set) var wifiID: Int32?
+    private var frameTask: Task<Void, Never>?
+    let feed = LiveFeed()
+    var wifi: Bool { wifiID != nil }
+
+    func startWiFi(host: String, user: String, password: String, fingerprint: String) {
+        guard !connecting, !ready else { return }
+        stopScan()
+        connecting = true
+        message = "Checking camera and waiting for the first image…"
+        let id = PawOpen(host, user, password, fingerprint)
+        wifiID = id
+        frameTask = Task { [weak self] in
+            var lastFrame = ContinuousClock.now
+            while !Task.isCancelled {
+                let result = await LiveFeed.next(id)
+                guard let self, wifiID == id else { return }
+                if result.code < 0 {
+                    disconnect(LiveFeed.failure(result.code))
+                    return
+                }
+                if let image = result.image {
+                    lastFrame = .now
+                    feed.image = image
+                    if !ready {
+                        name = "Sony Wi-Fi"
+                        connecting = false
+                        ready = true
+                        message = "Live view connected. Check framing and test focus."
+                    }
+                } else {
+                    let elapsed = lastFrame.duration(to: .now)
+                    if elapsed > .seconds(2), feed.image != nil { feed.image = nil }
+                    if elapsed > .seconds(ready ? 12 : 26) {
+                        disconnect("No recent live view. Check Remote Shooting and reconnect.")
+                        return
+                    }
+                }
+                do { try await Task.sleep(for: .milliseconds(65)) } catch { return }
+            }
+        }
+    }
 
     func scan() {
-        guard device == nil else { return }
+        guard device == nil, !wifi else { return }
         wantsScan = true
         if central == nil {
             central = CBCentralManager(delegate: self, queue: .main)
@@ -53,6 +95,7 @@ final class Remote: NSObject, ObservableObject, @preconcurrency CBCentralManager
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        guard !wifi else { return }
         switch central.state {
         case .poweredOn:
             guard wantsScan else { return }
@@ -89,7 +132,7 @@ final class Remote: NSObject, ObservableObject, @preconcurrency CBCentralManager
     }
 
     func connect(_ camera: Camera) {
-        guard device == nil, central.state == .poweredOn else { return }
+        guard device == nil, !wifi, central.state == .poweredOn else { return }
         stopScan()
         name = camera.name
         connecting = true
@@ -104,6 +147,11 @@ final class Remote: NSObject, ObservableObject, @preconcurrency CBCentralManager
     }
 
     func disconnect(_ reason: String = "Disconnected. Scan to reconnect.") {
+        frameTask?.cancel()
+        frameTask = nil
+        if let wifiID { PawClose(wifiID) }
+        wifiID = nil
+        feed.image = nil
         stopScan()
         setupTimeout?.cancel()
         let old = device
@@ -186,6 +234,14 @@ final class Remote: NSObject, ObservableObject, @preconcurrency CBCentralManager
     }
 
     func send(_ key: RemoteKey, afOn: Bool = false) async throws {
+        if let id = wifiID {
+            guard ready, !afOn else { throw LinkError(message: "Wi-Fi uses half-press focus.") }
+            let ok = await Task.detached(priority: .userInitiated) { PawKey(id, Int32(key.rawValue)) }.value
+            guard ok == 1, id == wifiID else {
+                throw LinkError(message: "Camera rejected a Wi-Fi command. Check shutter and camera settings.")
+            }
+            return
+        }
         guard let p = device, p.state == .connected, let command, pending == nil else {
             throw LinkError(message: "Remote unavailable. Check the camera and reconnect.")
         }

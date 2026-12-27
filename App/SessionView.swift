@@ -47,9 +47,18 @@ struct SessionView: View {
             }
             Text(plan.focusTest ? "Follow the focus frame" : plan.mode == .burst ? "Timed burst" : "Shot \(shoot.index) of \(plan.count)")
                 .font(.title.bold()).fontDesign(.rounded)
-            Dial(number: shoot.exposing ? "GO" : String(shoot.remaining), caption: caption,
-                 fraction: shoot.exposing ? 1 : Double(shoot.remaining)/Double(shoot.total), color: color)
-                .frame(maxWidth: 430)
+            if remote.wifi && remote.ready {
+                Viewfinder(feed: remote.feed, controls: false).frame(maxWidth: 520)
+                HStack(spacing: 16) {
+                    Text(shoot.exposing ? "GO" : String(shoot.remaining))
+                        .font(.system(size: 66, weight: .heavy, design: .rounded)).monospacedDigit()
+                    Text(caption).font(.headline.bold()).foregroundStyle(color)
+                }.minimumScaleFactor(0.65)
+            } else {
+                Dial(number: shoot.exposing ? "GO" : String(shoot.remaining), caption: caption,
+                     fraction: shoot.exposing ? 1 : Double(shoot.remaining)/Double(shoot.total), color: color)
+                    .frame(maxWidth: 430)
+            }
             if !shoot.demo && shoot.focusing && remote.focus == true {
                 Label("Camera reports focus", systemImage: "scope").foregroundStyle(Color.lime)
             } else {
@@ -71,9 +80,18 @@ struct CameraSheet: View {
     let test: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var showAll = false
+    @State private var liveMode = false
     var body: some View {
         NavigationStack {
             List {
+                Picker("Connection", selection: $liveMode) {
+                    Text("Bluetooth").tag(false)
+                    Text("Wi-Fi live view").tag(true)
+                }.pickerStyle(.segmented).disabled(remote.ready || remote.connecting)
+                    .onChange(of: liveMode) { _, on in if on { remote.stopScan() } }
+                if liveMode || remote.wifi {
+                    WiFiSetup(remote: remote, test: test)
+                } else {
                 Section {
                     Text(remote.message).foregroundStyle(remote.ready ? Color.lime : .primary)
                     if remote.ready {
@@ -115,14 +133,16 @@ struct CameraSheet: View {
                     Text("2. Open Network → Bluetooth. Enable Bluetooth Function and Bluetooth Rmt Ctrl, then open Pairing.")
                     Text("3. Tap Scan for cameras, choose your camera and confirm on both devices. Exit the camera menu.")
                 }
+                }
                 Section("Set up a portrait") {
                     Text("Use stills and AF-C. Choose Tracking: Spot M and place the spot where your head will be.")
                     Text("Use Single Shooting for Timer, Series and Pose sets. Only Burst needs Continuous Shooting. Turn off the camera’s self-timer.")
-                    Text("Run the focus test while moving in front of the camera. Watch the focus frame on the camera display. A Bluetooth reply alone cannot verify tracking.")
+                    Text("Run the focus test while moving in front of the camera. Watch the focus frame on the camera display to verify tracking.")
                 }
             }.navigationTitle("Camera").toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-        }.onDisappear { remote.stopScan() }
+        }.onAppear { liveMode = remote.wifi }
+            .onDisappear { remote.stopScan() }
     }
 }
