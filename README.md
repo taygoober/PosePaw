@@ -18,6 +18,8 @@ A hands-free iPhone timer for self-portraits with Sony Alpha cameras. Set your p
 
 ## Shooting modes
 
+<img src="Docs/Series.png" width="285" alt="PosePaw Series mode in the iPhone simulator with a 15 second delay and five shots at five second intervals">
+
 | Mode | Camera drive | What the phone sends |
 | --- | --- | --- |
 | Timer | Single Shooting | One delayed shutter press |
