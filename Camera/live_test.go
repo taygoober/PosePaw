@@ -50,7 +50,8 @@ func TestPreviewWhileShooting(t *testing.T) {
 	defer cam.Close()
 	s := newSession()
 	defer s.cancel()
-	go s.run(cam.Addr(), ptpip.Options{})
+	done := make(chan struct{})
+	go func() { defer close(done); s.run(cam.Addr(), ptpip.Options{}) }()
 	frame := func() {
 		t.Helper()
 		until := time.Now().Add(4 * time.Second)
@@ -80,11 +81,20 @@ func TestPreviewWhileShooting(t *testing.T) {
 	if !slices.Equal(cam.Controls(), want) {
 		t.Fatal(cam.Controls())
 	}
+	if !s.send(7) || !s.send(9) {
+		t.Fatal("second press")
+	}
 	s.cancel()
 	select {
-	case <-s.ctx.Done():
-	case <-time.After(time.Second):
+	case <-done:
+	case <-time.After(4 * time.Second):
 		t.Fatal("disconnect")
+	}
+	if !slices.Equal(cam.Controls(), append(want, want...)) {
+		t.Fatal("missing emergency release", cam.Controls())
+	}
+	if frame, status := s.take(); frame != nil || status != -9 || s.send(7) {
+		t.Fatal("stale frame or control after disconnect")
 	}
 }
 

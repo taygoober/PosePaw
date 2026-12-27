@@ -13,12 +13,14 @@ import (
 // One latest-frame slot, independent of the control channel. Old frames
 // are dropped even if the display is slow or the camera is in burst mode.
 type session struct {
-	ctx     context.Context
-	cancel  context.CancelFunc
-	mu      sync.Mutex
-	client  *ptpip.Client
-	jpeg    []byte
-	failure int
+	ctx        context.Context
+	cancel     context.CancelFunc
+	mu         sync.Mutex
+	client     *ptpip.Client
+	jpeg       []byte
+	failure    int
+	keys       sync.Mutex
+	half, full bool
 }
 
 func newSession() *session {
@@ -104,6 +106,7 @@ func (s *session) run(address string, options ptpip.Options) {
 		return
 	}
 	defer live.Close()
+	defer s.release(c)
 	go func() {
 		select {
 		case <-c.Done():
@@ -129,21 +132,50 @@ func (s *session) run(address string, options ptpip.Options) {
 }
 
 func (s *session) send(key int) bool {
+	s.keys.Lock()
+	defer s.keys.Unlock()
 	s.mu.Lock()
 	c := s.client
 	s.mu.Unlock()
-	if c == nil {
+	if c == nil || s.ctx.Err() != nil {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 2500*time.Millisecond)
 	defer cancel()
+	var held *bool
+	var code uint16
 	switch key {
 	case 6, 7:
-		return c.SonyButton(ctx, ptpip.SonyCtlShutterHalf, key == 7) == nil
+		held, code = &s.half, ptpip.SonyCtlShutterHalf
 	case 8, 9:
-		return c.SonyButton(ctx, ptpip.SonyCtlShutterFull, key == 9) == nil
+		held, code = &s.full, ptpip.SonyCtlShutterFull
+	default:
+		return false
 	}
-	return false
+	down := key == 7 || key == 9
+	if down {
+		*held = true
+	}
+	if c.SonyButton(ctx, code, down) != nil {
+		return false
+	}
+	*held = down
+	return true
+}
+
+// The video channel can end while the control channel is still usable.
+// Always try both releases before closing the camera session.
+func (s *session) release(c *ptpip.Client) {
+	s.keys.Lock()
+	defer s.keys.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if s.full {
+		_ = c.SonyButton(ctx, ptpip.SonyCtlShutterFull, false)
+	}
+	if s.half {
+		_ = c.SonyButton(ctx, ptpip.SonyCtlShutterHalf, false)
+	}
 }
 
 func main() {}

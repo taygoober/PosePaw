@@ -92,47 +92,47 @@ struct CameraSheet: View {
                 if liveMode || remote.wifi {
                     WiFiSetup(remote: remote, test: test)
                 } else {
-                Section {
-                    Text(remote.message).foregroundStyle(remote.ready ? Color.lime : .primary)
-                    if remote.ready {
-                        Label(remote.name, systemImage: "camera.fill")
-                        Button("Test focus for 4 seconds", action: test)
-                        Button("Disconnect", role: .destructive) { remote.disconnect() }
-                    } else if remote.connecting {
-                        ProgressView()
-                        Button("Cancel connection") { remote.disconnect() }
-                    } else {
-                        Button { remote.scan() } label: {
-                            Label(remote.scanning ? "Scan again" : "Scan for cameras", systemImage: "antenna.radiowaves.left.and.right")
-                        }
-                        if remote.scanning {
-                            ForEach(remote.cameras.filter { showAll || $0.likely }) { camera in
-                                Button { remote.connect(camera) } label: {
-                                    HStack {
-                                        Text(camera.name)
-                                        Spacer()
-                                        Text(String(camera.id.uuidString.prefix(5))).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Section {
+                        Text(remote.message).foregroundStyle(remote.ready ? Color.lime : .primary)
+                        if remote.ready {
+                            Label(remote.name, systemImage: "camera.fill")
+                            Button("Test focus for 4 seconds", action: test)
+                            Button("Disconnect", role: .destructive) { remote.disconnect() }
+                        } else if remote.connecting {
+                            ProgressView()
+                            Button("Cancel connection") { remote.disconnect() }
+                        } else {
+                            Button { remote.scan() } label: {
+                                Label(remote.scanning ? "Scan again" : "Scan for cameras", systemImage: "antenna.radiowaves.left.and.right")
+                            }
+                            if remote.scanning {
+                                ForEach(remote.cameras.filter { showAll || $0.likely }) { camera in
+                                    Button { remote.connect(camera) } label: {
+                                        HStack {
+                                            Text(camera.name)
+                                            Spacer()
+                                            Text(String(camera.id.uuidString.prefix(5))).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                        }
                                     }
                                 }
+                                Toggle("Show other named devices", isOn: $showAll)
                             }
-                            Toggle("Show other named devices", isOn: $showAll)
                         }
+                    } footer: {
+                        Text("Only select your own camera. Sony remote compatibility is experimental. \(remote.ready && !remote.reporting ? "Status feedback unavailable." : "")")
                     }
-                } footer: {
-                    Text("Only select your own camera. Sony remote compatibility is experimental. \(remote.ready && !remote.reporting ? "Status feedback unavailable." : "")")
-                }
-                Section("Focus command") {
-                    Picker("Focus command", selection: $afOn) {
-                        Text("Half-press").tag(false)
-                        Text("AF-ON").tag(true)
-                    }.pickerStyle(.segmented)
-                    Text(afOn ? "Assign Tracking On + AF On to AF-ON on the camera. Turn AF w/ Shutter off for back-button focus. Test first." : "Enable AF w/ Shutter. If the test fails to track, try AF-ON.")
-                }
-                Section("Pair an α7 V") {
-                    Text("1. Close Creators’ App and disconnect any other remote.")
-                    Text("2. Open Network → Bluetooth. Enable Bluetooth Function and Bluetooth Rmt Ctrl, then open Pairing.")
-                    Text("3. Tap Scan for cameras, choose your camera and confirm on both devices. Exit the camera menu.")
-                }
+                    Section("Focus command") {
+                        Picker("Focus command", selection: $afOn) {
+                            Text("Half-press").tag(false)
+                            Text("AF-ON").tag(true)
+                        }.pickerStyle(.segmented)
+                        Text(afOn ? "Assign Tracking On + AF On to AF-ON on the camera. Turn AF w/ Shutter off for back-button focus. Test first." : "Enable AF w/ Shutter. If the test fails to track, try AF-ON.")
+                    }
+                    Section("Pair an α7 V") {
+                        Text("1. Close Creators’ App and disconnect any other remote.")
+                        Text("2. Open Network → Bluetooth. Enable Bluetooth Function and Bluetooth Rmt Ctrl, then open Pairing.")
+                        Text("3. Tap Scan for cameras, choose your camera and confirm on both devices. Exit the camera menu.")
+                    }
                 }
                 Section("Set up a portrait") {
                     Text("Use stills and AF-C. Choose Tracking: Spot M and place the spot where your head will be.")
@@ -142,7 +142,12 @@ struct CameraSheet: View {
             }.navigationTitle("Camera").toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-        }.onAppear { liveMode = remote.wifi }
+        }.onAppear {
+            liveMode = remote.wifi
+            #if DEBUG && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains("-checkWiFi") { liveMode = true }
+            #endif
+        }
             .onDisappear { remote.stopScan() }
     }
 }

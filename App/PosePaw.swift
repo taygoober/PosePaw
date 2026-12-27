@@ -65,6 +65,11 @@ struct Dashboard: View {
                 shoot.start(Plan(focusTest: true, afOn: plan.afOn), on: remote, preview: false, audio: audio)
             }
         }
+        #if DEBUG && targetEnvironment(simulator)
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-checkWiFi") { pairing = true }
+        }
+        #endif
         .confirmationDialog("Set the camera to Continuous Shooting. This holds the shutter for \(seconds(length)) seconds. The camera controls the frame rate.",
                             isPresented: $confirmBurst, titleVisibility: .visible) {
             Button("Start timed burst") { start() }
