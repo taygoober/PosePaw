@@ -3,8 +3,11 @@ import Foundation
 @main
 struct Check {
     @MainActor static func main() async throws {
-        precondition(Button.focusDown.data == Data([1, 7]) && Button.shutterDown.data == Data([1, 9]))
-        precondition(Button.focusUp.data == Data([1, 6]) && Button.shutterUp.data == Data([1, 8]))
+        precondition(RemoteKey.focusDown.packet() == Data([1, 7]) && RemoteKey.shutterDown.packet() == Data([1, 9]))
+        precondition(RemoteKey.focusUp.packet() == Data([1, 6]) && RemoteKey.shutterUp.packet() == Data([1, 8]))
+        precondition(RemoteKey.focusDown.packet(afOn: true) == Data([1, 0x15]))
+        precondition(RemoteKey.focusUp.packet(afOn: true) == Data([1, 0x14]))
+        precondition(RemoteKey.shutterDown.packet(afOn: true) == Data([1, 9]))
         for mode in Mode.allCases {
             for hold in [false, true] {
                 for lead in 1...5 {
@@ -41,7 +44,7 @@ struct Check {
                 }
             }
         }
-        var keys = [Button]()
+        var keys = [RemoteKey]()
         try await Sequencer.run(Plan(focusTest: true), wait: { _ in }, send: { keys.append($0) }, display: { _ in })
         precondition(keys == [.focusDown, .focusUp])
         keys = []

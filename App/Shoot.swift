@@ -72,7 +72,7 @@ final class Shoot: ObservableObject {
                     try await Task.sleep(until: due, clock: .continuous)
                     if due.duration(to: .now) > .milliseconds(750) { throw LateEvent() }
                 }, send: { key in
-                    if !preview { try await link.send(key) }
+                    if !preview { try await link.send(key, afOn: request.afOn) }
                 }, display: { event in
                     switch event {
                     case let .countdown(shot, left, length):

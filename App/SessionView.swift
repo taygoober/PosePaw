@@ -35,7 +35,7 @@ struct SessionView: View {
     private var caption: String {
         if plan.focusTest { return "FOCUS TEST" }
         if shoot.exposing { return plan.mode == .burst ? "BURST" : "SHUTTER" }
-        return shoot.focusing ? "HALF-PRESS" : "GET READY"
+        return shoot.focusing ? (plan.afOn ? "AF-ON" : "HALF-PRESS") : "GET READY"
     }
     var body: some View {
         VStack(spacing: 16) {
@@ -67,6 +67,7 @@ struct SessionView: View {
 
 struct CameraSheet: View {
     @ObservedObject var remote: Remote
+    @Binding var afOn: Bool
     let test: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var showAll = false
@@ -102,13 +103,20 @@ struct CameraSheet: View {
                 } footer: {
                     Text("Only select your own camera. Sony remote compatibility is experimental. \(remote.ready && !remote.reporting ? "Status feedback unavailable." : "")")
                 }
+                Section("Focus command") {
+                    Picker("Focus command", selection: $afOn) {
+                        Text("Half-press").tag(false)
+                        Text("AF-ON").tag(true)
+                    }.pickerStyle(.segmented)
+                    Text(afOn ? "Assign Tracking On + AF On to AF-ON on the camera. Turn AF w/ Shutter off for back-button focus. Test first." : "Enable AF w/ Shutter. If the test fails to track, try AF-ON.")
+                }
                 Section("Pair an α7 V") {
                     Text("1. Close Creators’ App and disconnect any other remote.")
                     Text("2. Open Network → Bluetooth. Enable Bluetooth Function and Bluetooth Rmt Ctrl, then open Pairing.")
                     Text("3. Tap Scan for cameras, choose your camera and confirm on both devices. Exit the camera menu.")
                 }
                 Section("Set up a portrait") {
-                    Text("Use stills, AF-C and AF w/ Shutter on. Choose Tracking: Spot M and place the spot where your head will be.")
+                    Text("Use stills and AF-C. Choose Tracking: Spot M and place the spot where your head will be.")
                     Text("Use Single Shooting for Timer, Series and Pose sets. Only Burst needs Continuous Shooting. Turn off the camera’s self-timer.")
                     Text("Run the focus test while moving in front of the camera. Watch the focus frame on the camera display. A Bluetooth reply alone cannot verify tracking.")
                 }

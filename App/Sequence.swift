@@ -14,14 +14,20 @@ enum Mode: String, CaseIterable, Identifiable {
     }
 }
 
-enum Button: UInt8 {
+enum RemoteKey: UInt8 {
     case focusDown = 0x07, focusUp = 0x06, shutterDown = 0x09, shutterUp = 0x08
-    var data: Data { Data([0x01, rawValue]) }
+    func packet(afOn: Bool = false) -> Data {
+        switch (afOn, self) {
+        case (true, .focusDown): return Data([0x01, 0x15])
+        case (true, .focusUp): return Data([0x01, 0x14])
+        default: return Data([0x01, rawValue])
+        }
+    }
 }
 
 enum Action: Equatable {
     case countdown(shot: Int, remaining: Int, total: Int)
-    case press(Button)
+    case press(RemoteKey)
     case exposing(shot: Int, milliseconds: Int)
 }
 
@@ -41,6 +47,7 @@ struct Plan {
     var burstMS = 1000
     var holdFocus = false
     var focusTest = false
+    var afOn = false
 
     var perSet: Int { mode.multiple ? frames : 1 }
     var count: Int { focusTest ? 1 : perSet * (mode == .poses ? sets : 1) }
@@ -94,9 +101,9 @@ enum Sequencer {
     // All operations use one monotonic origin. Never send a backlog of late presses.
     static func run(_ plan: Plan,
                     wait: (Int) async throws -> Void,
-                    send: (Button) async throws -> Void,
+                    send: (RemoteKey) async throws -> Void,
                     display: (Action) -> Void) async throws {
-        var down = Set<Button>()
+        var down = Set<RemoteKey>()
         do {
             for event in plan.events() {
                 try Task.checkCancellation()

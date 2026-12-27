@@ -185,7 +185,7 @@ final class Remote: NSObject, ObservableObject, @preconcurrency CBCentralManager
         }
     }
 
-    func send(_ key: Button) async throws {
+    func send(_ key: RemoteKey, afOn: Bool = false) async throws {
         guard let p = device, p.state == .connected, let command, pending == nil else {
             throw LinkError(message: "Remote unavailable. Check the camera and reconnect.")
         }
@@ -198,13 +198,13 @@ final class Remote: NSObject, ObservableObject, @preconcurrency CBCentralManager
                     // Drop the link so a late reply cannot acknowledge the next command.
                     self?.disconnect("No camera reply. Check the shutter and reconnect.")
                 }
-                p.writeValue(key.data, for: command, type: .withResponse)
+                p.writeValue(key.packet(afOn: afOn), for: command, type: .withResponse)
             }
         } else {
             guard p.canSendWriteWithoutResponse else {
                 throw LinkError(message: "Camera busy. Check the shutter and reconnect.")
             }
-            p.writeValue(key.data, for: command, type: .withoutResponse)
+            p.writeValue(key.packet(afOn: afOn), for: command, type: .withoutResponse)
         }
     }
 

@@ -32,10 +32,11 @@ struct Dashboard: View {
     @AppStorage("length") private var length = 2
     @AppStorage("hold") private var hold = false
     @AppStorage("audio") private var audio = true
+    @AppStorage("afOn") private var afOn = false
 
     private var plan: Plan {
         Plan(mode: mode, delay: delay, lead: lead, frames: frames, spacing: spacing,
-             sets: sets, rest: rest, burstMS: length * 500, holdFocus: hold)
+             sets: sets, rest: rest, burstMS: length * 500, holdFocus: hold, afOn: afOn)
     }
 
     var body: some View {
@@ -59,9 +60,9 @@ struct Dashboard: View {
             }
         }
         .sheet(isPresented: $pairing) {
-            CameraSheet(remote: remote) {
+            CameraSheet(remote: remote, afOn: $afOn) {
                 pairing = false
-                shoot.start(Plan(focusTest: true), on: remote, preview: false, audio: audio)
+                shoot.start(Plan(focusTest: true, afOn: afOn), on: remote, preview: false, audio: audio)
             }
         }
         .confirmationDialog("Set the camera to Continuous Shooting. This holds the shutter for \(seconds(length)) seconds. The camera controls the frame rate.",
@@ -166,11 +167,11 @@ struct Dashboard: View {
 
     private var options: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Focus starts \(lead)s before the shutter. This time is included in the delay.")
+            Text("\(afOn ? "AF-ON" : "Half-press") starts \(lead)s before the shutter. This time is included in the delay.")
                 .font(.footnote).foregroundStyle(.secondary)
             if mode.multiple {
                 Toggle("Hold focus between shots", isOn: $hold)
-                Text(hold ? "Keep the half-press through each set. Focus releases during pose breaks." :
+                Text(hold ? "Keep focusing through each set. Focus releases during pose breaks." :
                         "Release and refocus for each shot, even if you move between poses.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
